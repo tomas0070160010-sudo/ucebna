@@ -32,6 +32,9 @@
   <header class="lista"><b class="znacka">Učebna</b><span id="kdo" class="kdo"></span><button type="button" data-a="odhlasit">Odhlásit</button></header>
   <main class="obsah">
     <h2 id="pozdrav"></h2>
+    <div id="rezim" class="rezim" role="group" aria-label="Část Učebny" hidden><button type="button" data-rezim="uceni">Učení</button><button type="button" data-rezim="rust">Růst</button></div>
+    <div id="cast-rust" class="cast" hidden></div>
+    <div id="cast-uceni" class="cast">
     <div id="dlazdice" class="mrizka"></div>
     <section id="zaci" class="karta zaci" hidden>
       <div class="zaci-hlava"><h3>Žáci</h3><button type="button" data-z="pridat">+ Přidat žáka</button></div>
@@ -55,6 +58,7 @@
       <div id="pdf-testy"></div>
       <p id="sprava-stav" class="pozn" aria-live="polite"></p>
     </section>
+    </div>
   </main>
 </div>
 

@@ -1,0 +1,4 @@
+-- Učebna 0.9: Růst – oddělená soukromá část (nasazeno 30. 11. 2026). Vlastník se vkládá ručně podle e-mailu účtu (e-mail do repozitáře nepatří).
+-- Tabulky privat.rust_vlastnik, privat.rust_zarizeni, privat.rust_stav (RLS zapnuté, bez pravidel, bez práv pro anon / authenticated)
+-- a funkce public.rust_api(akce, kdo, otisk, p) – security definer, spustit ji smí jen service_role (serverová funkce „rust“).
+-- Úplné znění je v migraci „rust_oddelena_cast“ v Supabase.

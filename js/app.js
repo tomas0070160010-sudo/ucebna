@@ -3,6 +3,7 @@ import { relace, prihlasit, odhlasit, tabulka, funkce, souborText, souborZRepa, 
 import { souborPdf, kresliPdf } from "./pdf-testy.js";
 import { stahnout, nahrat, serverNovejsi, smazMistni, mistni, odlozMistni, vratMistni, nastavMistni } from "./sync.js";
 import { nactiZaky } from "./zaci.js";
+import { rustJa, posliKod, overKod, zarizeni, odeberZarizeni, zapomenZarizeni, souborRust, nahravka, seznamNahravek, rustStahnout, rustNahrat, rustServerNovejsi, smazRustMistni, PREDPONA as RUST } from "./rust.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -20,7 +21,10 @@ async function nactiMe() {
   const uid = relace().uzivatel.id;
   const [[profil], pristupy, aplikace] = await Promise.all([tabulka(`profily?select=jmeno,role&id=eq.${uid}`), tabulka(`pristupy?select=aplikace,role&uzivatel=eq.${uid}`), tabulka("aplikace?select=id,nazev,popis&order=id")]);
   ja = { id: uid, jmeno: profil ? profil.jmeno : "", spravce: !!profil && profil.role === "spravce", pristupy: Object.fromEntries(pristupy.map((p) => [p.aplikace, p.role])), aplikace };
+  // Růst: soukromá část jen pro vlastníka – ostatních účtů se server ani neptáme; chyba nesmí Učebnu zastavit
+  ja.rust = ja.spravce ? await rustJa().catch(() => null) : null;
 }
+const rezim = () => { try { return ja && ja.rust && localStorage.getItem("ucebna-rezim") === "rust" ? "rust" : "uceni"; } catch (e) { return "uceni"; } };
 
 function domu() {
   ukaz("domu");
@@ -31,6 +35,8 @@ function domu() {
     : `<p class="pozn">Zatím nemáš přístup k žádné aplikaci. Napiš lektorovi.</p>`;
   $("#sprava").hidden = !ja.spravce; if (ja.spravce) nactiSoubory();
   const lektor = ja.spravce || Object.values(ja.pristupy).includes("lektor"); $("#zaci").hidden = !lektor; if (lektor) nactiZaky(ja);
+  const r = rezim(); $("#rezim").hidden = !ja.rust; document.querySelectorAll("[data-rezim]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rezim === r)));
+  $("#cast-uceni").hidden = r !== "uceni"; $("#cast-rust").hidden = r !== "rust"; if (r === "rust") kresliRust(); else $("#cast-rust").innerHTML = "";
   if (appky.some((a) => a.id === "matika")) souborZRepa("matika/VERZE").then((v) => { const s = $('[data-app="matika"] small'); if (s && v) s.textContent = `${APLIKACE.matika.popis} · verze ${v.trim()}`; }).catch(() => null);
 }
 
@@ -50,7 +56,7 @@ $("#form-prihlaseni").addEventListener("submit", async (e) => { e.preventDefault
 // ---------- spuštění aplikace ----------
 const stavSync = (t, typ = "") => { const s = $("#stav-sync"); s.textContent = t; s.className = "stav-sync " + typ; };
 async function ulozit() { if (!bezi || bezi.nahled) return; const { app, predpona } = bezi;
-  try { if (await nahrat(app, predpona, ja.id)) stavSync(`Uloženo ${hodiny()}`, "ok"); } catch (e) { stavSync("Neuloženo – zkusím to znovu", "ne"); } }
+  try { if (bezi.rust ? await rustNahrat(ja.id) : await nahrat(app, predpona, ja.id)) stavSync(`Uloženo ${hodiny()}`, "ok"); } catch (e) { stavSync("Neuloženo – zkusím to znovu", "ne"); } }
 
 // jeden soubor aplikace pro všechny: nejdřív nejnovější verze ze soukromého repozitáře, ručně nahraný soubor je záloha
 // host (role host): verze bez řešení a klíčů host.html – plnou Matiku nedostane (server ji hostovi ani nevydá)
@@ -128,6 +134,7 @@ document.addEventListener("visibilitychange", async () => { if (!bezi || bezi.na
   if (document.visibilityState === "hidden") { ulozit(); return; }
   try { // vrací se k aplikaci: mezitím mohlo ukládat jiné zařízení
     const { app, predpona } = bezi;
+    if (bezi.rust) { if (await rustServerNovejsi()) { await rustStahnout(ja.id); $("#ramec").contentWindow.location.reload(); stavSync("Načteno z jiného zařízení", "ok"); } return; }
     if (await serverNovejsi(app, ja.id)) { await nahrat(app, predpona, ja.id).catch(() => null); if (await serverNovejsi(app, ja.id)) { await stahnout(app, predpona, ja.id); $("#ramec").contentWindow.location.reload(); stavSync("Načteno z jiného zařízení", "ok"); } }
   } catch (e) { /* bez spojení – pokračuje se s daty tady */ } });
 window.addEventListener("pagehide", () => { ulozit(); });
@@ -135,7 +142,42 @@ window.addEventListener("pagehide", () => { ulozit(); });
 document.addEventListener("click", async (e) => { const b = e.target.closest("[data-app], [data-a]"); if (!b) return;
   if (b.dataset.app) { spustit(b.dataset.app); return; }
   if (b.dataset.a === "zpet") { if (bezi && bezi.nahled) { await konecNahledu(); domu(); return; } stavSync("Ukládám…"); await ulozit(); zastavit(); domu(); }
-  if (b.dataset.a === "odhlasit") { if (bezi && bezi.nahled) await konecNahledu(); await ulozit(); zastavit(); Object.entries(APLIKACE).forEach(([app, z]) => { if (z.predpona) smazMistni(app, z.predpona); }); await odhlasit(); ja = null; ukaz("prihlaseni"); } });
+  if (b.dataset.a === "odhlasit") { if (bezi && bezi.nahled) await konecNahledu(); await ulozit(); zastavit(); Object.entries(APLIKACE).forEach(([app, z]) => { if (z.predpona) smazMistni(app, z.predpona); }); smazRustMistni(); await odhlasit(); ja = null; ukaz("prihlaseni"); } });
+
+// ---------- Růst: soukromá část vlastníka (ověřené zařízení, Deník růstu, nahrávky) ----------
+window.__ucebnaRust = { seznam: seznamNahravek, nahravka }; // pro Deník růstu v rámu; bez ověřeného zařízení server nic nevydá
+async function kresliRust(hlaska = "") { const c = $("#cast-rust");
+  if (!ja.rust.zarizeni) { c.innerHTML = `<section class="karta rust-karta"><h3>Ověř tohle zařízení</h3>
+      <p class="pozn">Růst je jen tvůj. Na každém novém zařízení ho jednou odemkneš kódem, který ti přijde na e-mail.</p>
+      <div class="radek"><button type="button" class="hlavni" data-r="kod">Poslat kód na e-mail</button></div>
+      <form id="form-kod" novalidate><label>Kód z e-mailu (nebo celý odkaz z e-mailu)<input name="kod" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required></label><button type="submit">Ověřit zařízení</button></form>
+      <p id="rust-stav" class="pozn" aria-live="polite">${esc(hlaska)}</p></section>`; return; }
+  c.innerHTML = `<div class="mrizka"><button type="button" class="dlazdice" data-r="otevrit"><span class="znak" aria-hidden="true">↗</span><b>Deník růstu</b><small>Čtení, poslech, lidé, cally, nahrávky a cashflow</small></button></div>
+    <section class="karta rust-karta"><h3>Ověřená zařízení</h3><div id="rust-zarizeni"><p class="pozn">Načítám…</p></div><p id="rust-stav" class="pozn" aria-live="polite">${esc(hlaska)}</p></section>`;
+  try { const L = await zarizeni(); const s = $("#rust-zarizeni"); if (!s) return;
+    s.innerHTML = L.map((z) => `<div class="soubor"><div><b>${esc(z.nazev || "zařízení")}${z.toto ? " · tohle zařízení" : ""}</b><small>ověřeno ${cas(z.overeno)} · naposledy ${cas(z.naposledy)}</small></div><button type="button" data-r="odebrat" data-id="${esc(z.id)}" data-toto="${z.toto ? 1 : ""}">Odebrat</button></div>`).join("") || `<p class="pozn">Žádné zařízení.</p>`;
+  } catch (e) { rustChyba(e); } }
+function rustChyba(e) { if (e.kod === "odhlaseno") { zastavit(); ukaz("prihlaseni"); hlaseni(e.message); return true; }
+  if (/neověřené/.test(e.message)) { zapomenZarizeni(); smazRustMistni(); ja.rust.zarizeni = false; zastavit(); ukaz("domu"); kresliRust("Tohle zařízení už ověřené není. Ověř ho znovu."); return true; }
+  const s = $("#rust-stav"); if (s) s.textContent = e.message; return false; }
+async function spustitRust() { ukaz("aplikace"); stavSync("Načítám…"); $("#ramec").hidden = true; $("#obr-aplikace").classList.remove("nahled"); $('[data-a="zpet"]').textContent = "← Učebna";
+  try { await rustStahnout(ja.id);
+    let html = await souborRust("rust/rust.html");
+    if (!/^\s*<!doctype/i.test(html)) html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>${html}</body></html>`;
+    zobraz(html, "", { app: "rust", predpona: RUST, rust: true, nazev: "Deník růstu" });
+    stavSync("Ukládá se samo"); bezi.casovac = setInterval(ulozit, 20000);
+  } catch (e) { if (!rustChyba(e)) stavSync(e.message, "ne"); } }
+document.addEventListener("click", async (e) => { const m = e.target.closest("[data-rezim]"), b = e.target.closest("[data-r]");
+  if (m && ja && ja.rust) { try { localStorage.setItem("ucebna-rezim", m.dataset.rezim); } catch (x) { /* nic */ } domu(); return; }
+  if (!b || !ja || !ja.rust) return; const st = (t) => { const s = $("#rust-stav"); if (s) s.textContent = t; };
+  try {
+    if (b.dataset.r === "kod") { b.disabled = true; st("Posílám…"); await posliKod(); st("Kód je na cestě na tvůj e-mail. Platí jen chvíli – opiš ho sem."); const i = $("#form-kod input"); if (i) i.focus(); }
+    if (b.dataset.r === "otevrit") await spustitRust();
+    if (b.dataset.r === "odebrat") { b.disabled = true; await odeberZarizeni(b.dataset.id); if (b.dataset.toto) { zapomenZarizeni(); smazRustMistni(); ja.rust.zarizeni = false; } kresliRust(b.dataset.toto ? "Tohle zařízení je odebrané a data Růstu jsou z něj smazaná." : "Zařízení odebráno."); }
+  } catch (x) { b.disabled = false; rustChyba(x); } });
+document.addEventListener("submit", async (e) => { if (e.target.id !== "form-kod") return; e.preventDefault(); const f = e.target, b = $("button", f), s = $("#rust-stav");
+  if (!f.kod.value.trim()) return; b.disabled = true; s.textContent = "Ověřuji…";
+  try { await overKod(f.kod.value); ja.rust.zarizeni = true; kresliRust("Zařízení je ověřené."); } catch (x) { b.disabled = false; if (!rustChyba(x)) s.textContent = x.message; } });
 
 // ---------- Správa: soubory aplikací (jen správce) ----------
 const SOUBORY = [["matika", "matika", "Matika po krocích", "soubor matika-po-krocich-v….html z OneDrivu – žákyně dostane svou verzi sama"]];

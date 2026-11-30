@@ -3,6 +3,7 @@
 Stránka pro doučování a hry (přihlášení přes Supabase projekt `ucebna`).
 
 ## Verze
+- **0.9** (30. 11. 2026) – Růst: soukromá část jen pro vlastníka, úplně oddělená od učení (přepínač Učení / Růst vidí jen on). Každé zařízení se jednou ověří kódem z e-mailu; data, Deník růstu i nahrávky vydává jen funkce `rust` ověřenému zařízení (`js/rust.js`, `supabase/funkce/rust.ts`, tabulky `privat.rust_*`). Učení, žákovské účty a jejich pravidla se nemění.
 - **0.8.15** (11. 11. 2026) – Matika 3.32 pro žáky i hosty (Moje chyby, týdenní výzva s odznakem; nové klíče `matika-chyby` a `matika-vyzva-tyden` se ukládají stejně jako ostatní `matika-`); Tetris na stránce her má v režimu Napiš klávesu y. Server beze změny.
 - **0.8.14** (11. 11. 2026) – Hry: Člověče na velké obrazovce – deska na počítači, mobily jako ovladače přes QR kód (bez účtu), otázka pro všechny, výpadek mobilu převezme počítač a stejný QR mobil vrátí; větší mapy pro 2–4 hráče, obtížnost otázek ve hrách, hry přes celou obrazovku. Spojení běží přes stávající kanály Učebny, server se neměnil. Matika 3.31 pro žáky i hosty.
 - **0.8.13** (11. 11. 2026) – Hry: Člověče s mapami (Klasická, Malá pro dva, Ostrov s mosty, Témata) a kostkami (klasická, dvě kostky ±, zlomková, s ❓); texty karet bez rodu. Matika 3.29 pro žáky i hosty. Pojistka v pravidlech úložiště (`supabase/migrace/0.8.12-host-jen-testy.sql`) se podle rozhodnutí Tomáše 11. 11. nepoužije – klíče, archy a lektorskou verzi host nedostane ani bez ní.
@@ -31,6 +32,7 @@ Stránka pro doučování a hry (přihlášení přes Supabase projekt `ucebna`)
 - `js/server.js` – přihlášení, tabulky a úložiště přes REST (bez knihoven), veřejný publishable klíč.
 - `js/sync.js` – klíče aplikace v prohlížeči (např. `matika-…`) ↔ řádek v tabulce `stav`; novější vyhrává, čas dává server.
 - `js/app.js` – obrazovky: přihlášení, domů, spuštěná aplikace, Správa.
+- `js/rust.js` + `supabase/funkce/rust.ts` – Růst: ověření zařízení kódem z e-mailu (klíč zařízení v prohlížeči, na serveru jen jeho otisk), data v `privat.rust_stav` mimo REST, soubory ze složky `rust/` soukromého repozitáře.
 - `supabase/funkce/soubor.ts` – funkce na serveru: ověří přístup (pravidla v databázi) a vrátí soubor ze soukromého repozitáře; klíč `GITHUB_TOKEN` jen v Supabase › Edge Functions › Secrets.
 - Jméno bez zavináče se přihlásí jako `jmeno@ucebna.invalid` (účty bez e-mailu).
 

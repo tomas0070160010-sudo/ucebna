@@ -83,3 +83,13 @@ fieldset { border: 1.5px solid var(--linka); border-radius: 10px; padding: 8px 1
 @media (prefers-reduced-motion: reduce) { .dlazdice:hover { transform: none; } }
 
 .odmeny-dariv { display: grid; gap: 6px; } .odmeny-dariv summary { cursor: pointer; font-weight: 600; } .odmeny-mrizka { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 4px 12px; }
+
+/* Růst – soukromá část vlastníka (0.9) */
+.cast { display: grid; gap: 20px; } .cast[hidden] { display: none; }
+.rezim { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; justify-self: start; border: 1.5px solid var(--linka); border-radius: 12px; overflow: hidden; background: var(--karta); }
+.rezim[hidden] { display: none; }
+.rezim button { border: 0; border-radius: 0; padding: 11px 26px; background: none; }
+.rezim button[aria-pressed="true"] { background: var(--inkoust); color: var(--karta); }
+.rust-karta { padding: 20px; display: grid; gap: 12px; }
+#form-kod { display: grid; gap: 10px; max-width: 420px; }
+#form-kod label { display: grid; gap: 4px; font-size: 15px; color: var(--tuzka); }
