@@ -1,0 +1,30 @@
+# Jednou denně se zeptá databáze Učebny na jeden řádek, aby se projekt při delší pauze sám neuspal.
+# Nic nezapisuje a nic nevrací (nepřihlášený dotaz dostane prázdný seznam). Adresa a klíč jsou tytéž veřejné
+# údaje, které používá stránka Učebny v prohlížeči – žádné heslo ani tajný klíč tu není.
+name: Udržuj Učebnu vzhůru
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # každý den v 5:17 UTC
+  workflow_dispatch:        # jde pustit i ručně (Actions › Udržuj Učebnu vzhůru › Run workflow)
+
+permissions: {}
+
+jobs:
+  dotaz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Jeden dotaz do databáze
+        env:
+          ADRESA: https://lioqktkvjghckboyvsfj.supabase.co
+          KLIC: sb_publishable_mc5yK14EDBd-v1jFMzXG5Q_LjGoDhu5
+        run: |
+          kod=$(curl -sS -o odpoved.txt -w "%{http_code}" --max-time 60 \
+            -H "apikey: $KLIC" -H "Authorization: Bearer $KLIC" \
+            "$ADRESA/rest/v1/aplikace?select=*&limit=1")
+          echo "Odpověď: $kod, $(wc -c < odpoved.txt) B"
+          if [ "$kod" != "200" ]; then
+            echo "Databáze neodpověděla 200 – projekt je nejspíš uspaný nebo se změnil přístup."
+            exit 1
+          fi
