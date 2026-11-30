@@ -25,6 +25,9 @@ export const overKod = (kod) => over({ kod });        // vložená adresa odkazu
 export const overOdkazem = (token) => over({ token }); // klepnutí na odkaz v e-mailu (Učebna se otevřela s čerstvým přihlášením)
 export const zarizeni = async () => (await volej("zarizeni")).seznam || [];
 export const odeberZarizeni = (id) => volej("odeber", { telo: { id } });
+export const zalohy = async () => (await volej("zalohy")).seznam || [];
+// obnova přepíše stav na serveru; místní kopie se zahodí, aby si ji tohle zařízení při příštím otevření stáhlo znovu
+export async function obnovZalohu(den) { await volej("obnov", { telo: { den } }); nastavMistni(PREDPONA, {}); try { localStorage.removeItem(KLIC_META); } catch (e) { /* nic */ } }
 export function zapomenZarizeni() { try { localStorage.removeItem(KLIC_ZARIZENI); } catch (e) { /* nic */ } }
 
 export const souborRust = async (cesta) => (await volej("soubor", { cesta, syrove: true })).text();

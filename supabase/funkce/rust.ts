@@ -16,10 +16,11 @@ const cors = (req: Request) => {
 const json = (o: unknown, status: number, h: Record<string, string>) => new Response(JSON.stringify(o), { status, headers: { ...h, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const sha = async (s: string) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-const db = async (akce: string, kdo: string, otisk: string | null, p: unknown = {}) => {
-  const r = await fetch(`${SUPA}/rest/v1/rpc/rust_api`, { method: "POST", headers: { apikey: SLUZBA, Authorization: `Bearer ${SLUZBA}`, "Content-Type": "application/json" }, body: JSON.stringify({ akce, kdo, otisk, p }) });
+const rpc = async (nazev: string, telo: unknown) => {
+  const r = await fetch(`${SUPA}/rest/v1/rpc/${nazev}`, { method: "POST", headers: { apikey: SLUZBA, Authorization: `Bearer ${SLUZBA}`, "Content-Type": "application/json" }, body: JSON.stringify(telo) });
   return r.ok ? await r.json() : { chyba: "databáze neodpověděla" };
 };
+const db = (akce: string, kdo: string, otisk: string | null, p: unknown = {}) => rpc("rust_api", { akce, kdo, otisk, p });
 const overeni = (telo: unknown) => fetch(`${SUPA}/auth/v1/verify`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(telo) });
 const odhlas = (t: string) => fetch(`${SUPA}/auth/v1/logout?scope=local`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${t}` } }).catch(() => null);
 const TYPY: Record<string, string> = { html: "text/html; charset=utf-8", json: "application/json; charset=utf-8", mp3: "audio/mpeg", VERZE: "text/plain; charset=utf-8" };
@@ -91,6 +92,12 @@ Deno.serve(async (req: Request) => {
     if (!telo.data || typeof telo.data !== "object" || JSON.stringify(telo.data).length > 3_000_000) return json({ chyba: "neplatná data" }, 400, h);
     const r = await db("uloz", ja.id, otisk, { data: telo.data });
     return json(r, r.ok ? 200 : 500, h);
+  }
+  if (akce === "zalohy") return json(await db("zalohy", ja.id, otisk), 200, h);
+  if (akce === "obnov") { // stav z denní zálohy; dosavadní stav se odloží jako „před poslední obnovou“
+    const den = String(telo.den ?? ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(den)) return json({ chyba: "neplatný den" }, 400, h);
+    const d = await rpc("rust_obnov", { kdo: ja.id, otisk, ktery: den });
+    return json(d, d.ok ? 200 : 400, h);
   }
   if (akce === "zarizeni") return json(await db("zarizeni", ja.id, otisk), 200, h);
   if (akce === "odeber") return json(await db("odeber", ja.id, otisk, { id: String(telo.id ?? "") }), 200, h);

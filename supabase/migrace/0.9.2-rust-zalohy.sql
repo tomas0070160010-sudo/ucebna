@@ -1,0 +1,2 @@
+-- Učebna 0.9.2: denní zálohy Růstu (privat.rust_zalohy, 30 dnů, plní je rust_api při „uloz“) a obnova (public.rust_obnov – jen service_role).
+-- Úplné znění je v migracích „rust_denni_zalohy“ a „rust_obnova_oprava_nazvu“ v Supabase.
