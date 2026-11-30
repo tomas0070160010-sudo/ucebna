@@ -3,6 +3,7 @@
 Stránka pro doučování a hry (přihlášení přes Supabase projekt `ucebna`).
 
 ## Verze
+- **0.9.1** (30. 11. 2026) – Růst: zařízení se ověří klepnutím na odkaz v e-mailu (Učebna se otevře s čerstvým přihlášením a ověří se sama); vložení adresy odkazu zůstává pro e-mail čtený jinde.
 - **0.9** (30. 11. 2026) – Růst: soukromá část jen pro vlastníka, úplně oddělená od učení (přepínač Učení / Růst vidí jen on). Každé zařízení se jednou ověří kódem z e-mailu; data, Deník růstu i nahrávky vydává jen funkce `rust` ověřenému zařízení (`js/rust.js`, `supabase/funkce/rust.ts`, tabulky `privat.rust_*`). Učení, žákovské účty a jejich pravidla se nemění.
 - **0.8.15** (11. 11. 2026) – Matika 3.32 pro žáky i hosty (Moje chyby, týdenní výzva s odznakem; nové klíče `matika-chyby` a `matika-vyzva-tyden` se ukládají stejně jako ostatní `matika-`); Tetris na stránce her má v režimu Napiš klávesu y. Server beze změny.
 - **0.8.14** (11. 11. 2026) – Hry: Člověče na velké obrazovce – deska na počítači, mobily jako ovladače přes QR kód (bez účtu), otázka pro všechny, výpadek mobilu převezme počítač a stejný QR mobil vrátí; větší mapy pro 2–4 hráče, obtížnost otázek ve hrách, hry přes celou obrazovku. Spojení běží přes stávající kanály Učebny, server se neměnil. Matika 3.31 pro žáky i hosty.

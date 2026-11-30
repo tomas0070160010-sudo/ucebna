@@ -1,4 +1,4 @@
-// Růst – oddělená soukromá část Učebny. Jen vlastník (tabulka privat.rust_vlastnik) a jen ze zařízení ověřeného kódem z e-mailu.
+// Růst – oddělená soukromá část Učebny. Jen vlastník (tabulka privat.rust_vlastnik) a jen ze zařízení ověřeného odkazem z e-mailu.
 // Data (privat.rust_stav) nejsou dostupná přes REST – čte a zapisuje je jen tahle funkce přes rust_api (service_role).
 // Soubory (Deník růstu, nahrávky) se čtou ze soukromého repozitáře ucebna-soubory, složka rust/ (klíč jen pro čtení v GITHUB_TOKEN).
 // Nasazeno jako Edge Function „rust“ (verify_jwt vypnuté, přihlášení ověřuje funkce sama).
@@ -21,6 +21,7 @@ const db = async (akce: string, kdo: string, otisk: string | null, p: unknown = 
   return r.ok ? await r.json() : { chyba: "databáze neodpověděla" };
 };
 const overeni = (telo: unknown) => fetch(`${SUPA}/auth/v1/verify`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(telo) });
+const odhlas = (t: string) => fetch(`${SUPA}/auth/v1/logout?scope=local`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${t}` } }).catch(() => null);
 const TYPY: Record<string, string> = { html: "text/html; charset=utf-8", json: "application/json; charset=utf-8", mp3: "audio/mpeg", VERZE: "text/plain; charset=utf-8" };
 
 Deno.serve(async (req: Request) => {
@@ -45,26 +46,39 @@ Deno.serve(async (req: Request) => {
   if (akce === "kod") {
     if (!ja.email) return json({ chyba: "účet nemá e-mail" }, 400, h);
     const r = await fetch(`${SUPA}/auth/v1/otp`, { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email: ja.email, create_user: false }) });
-    if (r.status === 429) return json({ chyba: "E-mail už odešel před chvílí. Počkej minutu a zkus to znovu." }, 429, h);
+    if (r.status === 429) return json({ chyba: "E-mail teď poslat nejde (limit odeslaných e-mailů). Použij poslední e-mail, nebo to zkus později." }, 429, h);
     return r.ok ? json({ ok: true }, 200, h) : json({ chyba: "E-mail se nepodařilo odeslat." }, 502, h);
   }
   if (akce === "overit") {
-    const vstup = String(telo.kod ?? "").trim();
-    if (!vstup || !ja.email) return json({ chyba: "chybí kód" }, 400, h);
-    let pokusy: unknown[];
-    const m = /[?&]token(?:_hash)?=([A-Za-z0-9_-]{20,})/.exec(vstup); // vložený celý odkaz z e-mailu
-    if (m) pokusy = [{ type: "magiclink", token_hash: m[1] }, { type: "email", token_hash: m[1] }];
-    else { const kod = vstup.replace(/\s+/g, ""); if (!/^\d{6,10}$/.test(kod)) return json({ chyba: "Kód jsou jen číslice z e-mailu." }, 400, h); pokusy = [{ type: "email", email: ja.email, token: kod }, { type: "magiclink", email: ja.email, token: kod }]; }
     let dobre = false;
-    for (const p of pokusy) {
-      const r = await overeni(p);
-      if (!r.ok) continue;
-      const d = await r.json().catch(() => ({}));
-      if (d?.user?.id === ja.id) dobre = true;
-      if (d?.access_token) await fetch(`${SUPA}/auth/v1/logout?scope=local`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${d.access_token}` } }).catch(() => null); // pomocné přihlášení hned zrušit
-      break;
+    const zOdkazu = String(telo.token ?? "");
+    if (zOdkazu) { // klepnutí na odkaz v e-mailu: prohlížeč dostal čerstvé přihlášení e-mailem → stačí ověřit, že je opravdu čerstvé a téhož účtu
+      const r = await fetch(`${SUPA}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${zOdkazu}` } });
+      if (r.ok) {
+        const d = await r.json().catch(() => ({}));
+        let amr: { method?: string; timestamp?: number }[] = [];
+        try { const b = zOdkazu.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); amr = JSON.parse(atob(b + "=".repeat((4 - (b.length % 4)) % 4))).amr ?? []; } catch (_) { /* bez údaje o způsobu přihlášení se neověří */ }
+        const ted = Date.now() / 1000;
+        dobre = d?.id === ja.id && amr.some((x) => (x.method === "otp" || x.method === "magiclink") && ted - Number(x.timestamp ?? 0) < 900);
+        await odhlas(zOdkazu); // pomocné přihlášení hned zrušit
+      }
+    } else {
+      const vstup = String(telo.kod ?? "").trim();
+      if (!vstup || !ja.email) return json({ chyba: "chybí kód" }, 400, h);
+      let pokusy: unknown[];
+      const m = /[?&]token(?:_hash)?=([A-Za-z0-9_-]{20,})/.exec(vstup); // vložená adresa odkazu z e-mailu
+      if (m) pokusy = [{ type: "magiclink", token_hash: m[1] }, { type: "email", token_hash: m[1] }];
+      else { const kod = vstup.replace(/\s+/g, ""); if (!/^\d{6,10}$/.test(kod)) return json({ chyba: "Vlož adresu odkazu z e-mailu, nebo číselný kód." }, 400, h); pokusy = [{ type: "email", email: ja.email, token: kod }, { type: "magiclink", email: ja.email, token: kod }]; }
+      for (const p of pokusy) {
+        const r = await overeni(p);
+        if (!r.ok) continue;
+        const d = await r.json().catch(() => ({}));
+        if (d?.user?.id === ja.id) dobre = true;
+        if (d?.access_token) await odhlas(d.access_token);
+        break;
+      }
     }
-    if (!dobre) return json({ chyba: "Kód nesedí nebo už vypršel. Pošli si nový." }, 403, h);
+    if (!dobre) return json({ chyba: "Odkaz už neplatí nebo byl použitý. Pošli si nový." }, 403, h);
     const nove = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
     const r = await db("pridej", ja.id, await sha(nove), { nazev: String(telo.nazev ?? "").slice(0, 80) });
     return r.ok ? json({ ok: true, zarizeni: nove }, 200, h) : json({ chyba: "Zařízení se nepodařilo uložit." }, 500, h);

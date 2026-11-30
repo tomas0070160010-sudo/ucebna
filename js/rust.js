@@ -19,11 +19,10 @@ async function volej(akce, { telo, cesta, syrove } = {}) {
 // null = tenhle účet Růst nemá (žáci, hosté); jinak { zarizeni: je tohle zařízení ověřené? }
 export const rustJa = () => volej("ja").catch((e) => { if (e.kod === "sit" || e.kod === "odhlaseno" || e.kod === "server") throw e; return null; });
 export const posliKod = () => volej("kod", { telo: {} });
-export async function overKod(kod) {
-  const nazev = (navigator.userAgentData && navigator.userAgentData.platform) || (/Android/.test(navigator.userAgent) ? "Android" : /iPhone|iPad/.test(navigator.userAgent) ? "iPhone / iPad" : /Windows/.test(navigator.userAgent) ? "Windows" : /Mac/.test(navigator.userAgent) ? "Mac" : "zařízení");
-  const d = await volej("overit", { telo: { kod, nazev: `${nazev} · ${new Date().toLocaleDateString("cs-CZ")}` } });
-  localStorage.setItem(KLIC_ZARIZENI, d.zarizeni);
-}
+const nazevZarizeni = () => { const n = (navigator.userAgentData && navigator.userAgentData.platform) || (/Android/.test(navigator.userAgent) ? "Android" : /iPhone|iPad/.test(navigator.userAgent) ? "iPhone / iPad" : /Windows/.test(navigator.userAgent) ? "Windows" : /Mac/.test(navigator.userAgent) ? "Mac" : "zařízení"); return `${n} · ${new Date().toLocaleDateString("cs-CZ")}`; };
+async function over(telo) { const d = await volej("overit", { telo: { ...telo, nazev: nazevZarizeni() } }); localStorage.setItem(KLIC_ZARIZENI, d.zarizeni); }
+export const overKod = (kod) => over({ kod });        // vložená adresa odkazu nebo číselný kód
+export const overOdkazem = (token) => over({ token }); // klepnutí na odkaz v e-mailu (Učebna se otevřela s čerstvým přihlášením)
 export const zarizeni = async () => (await volej("zarizeni")).seznam || [];
 export const odeberZarizeni = (id) => volej("odeber", { telo: { id } });
 export function zapomenZarizeni() { try { localStorage.removeItem(KLIC_ZARIZENI); } catch (e) { /* nic */ } }

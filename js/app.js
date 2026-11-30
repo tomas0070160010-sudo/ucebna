@@ -3,7 +3,7 @@ import { relace, prihlasit, odhlasit, tabulka, funkce, souborText, souborZRepa, 
 import { souborPdf, kresliPdf } from "./pdf-testy.js";
 import { stahnout, nahrat, serverNovejsi, smazMistni, mistni, odlozMistni, vratMistni, nastavMistni } from "./sync.js";
 import { nactiZaky } from "./zaci.js";
-import { rustJa, posliKod, overKod, zarizeni, odeberZarizeni, zapomenZarizeni, souborRust, nahravka, seznamNahravek, rustStahnout, rustNahrat, rustServerNovejsi, smazRustMistni, PREDPONA as RUST } from "./rust.js";
+import { rustJa, posliKod, overKod, overOdkazem, zarizeni, odeberZarizeni, zapomenZarizeni, souborRust, nahravka, seznamNahravek, rustStahnout, rustNahrat, rustServerNovejsi, smazRustMistni, PREDPONA as RUST } from "./rust.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -23,7 +23,19 @@ async function nactiMe() {
   ja = { id: uid, jmeno: profil ? profil.jmeno : "", spravce: !!profil && profil.role === "spravce", pristupy: Object.fromEntries(pristupy.map((p) => [p.aplikace, p.role])), aplikace };
   // Růst: soukromá část jen pro vlastníka – ostatních účtů se server ani neptáme; chyba nesmí Učebnu zastavit
   ja.rust = ja.spravce ? await rustJa().catch(() => null) : null;
+  await zpracujOdkaz();
 }
+// odkaz z e-mailu otevře Učebnu s čerstvým přihlášením v adrese (#access_token=…): hned ho z adresy schovat a po načtení účtu jím ověřit zařízení
+const K_ODKAZ = "ucebna-rust-odkaz"; let rustHlaska = "";
+(() => { const h = new URLSearchParams(location.hash.slice(1)); if (!h.get("access_token") && !h.get("error")) return;
+  try { sessionStorage.setItem(K_ODKAZ, h.get("access_token") || "chyba"); } catch (e) { /* bez úložiště to nepůjde */ }
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* nic */ } })();
+async function zpracujOdkaz() { let t = null; try { t = sessionStorage.getItem(K_ODKAZ); } catch (e) { /* nic */ }
+  if (!t || !ja) return; if (!ja.rust) { try { sessionStorage.removeItem(K_ODKAZ); } catch (e) { /* nic */ } return; }
+  try { sessionStorage.removeItem(K_ODKAZ); localStorage.setItem("ucebna-rezim", "rust"); } catch (e) { /* nic */ }
+  if (t === "chyba") { rustHlaska = "Odkaz z e-mailu už neplatí nebo byl použitý. Pošli si nový."; return; }
+  if (ja.rust.zarizeni) { rustHlaska = "Tohle zařízení už ověřené je."; return; }
+  try { await overOdkazem(t); ja.rust.zarizeni = true; rustHlaska = "Zařízení je ověřené."; } catch (e) { rustHlaska = e.message || "Ověření se nepovedlo. Pošli si nový odkaz."; } }
 const rezim = () => { try { return ja && ja.rust && localStorage.getItem("ucebna-rezim") === "rust" ? "rust" : "uceni"; } catch (e) { return "uceni"; } };
 
 function domu() {
@@ -36,7 +48,7 @@ function domu() {
   $("#sprava").hidden = !ja.spravce; if (ja.spravce) nactiSoubory();
   const lektor = ja.spravce || Object.values(ja.pristupy).includes("lektor"); $("#zaci").hidden = !lektor; if (lektor) nactiZaky(ja);
   const r = rezim(); $("#rezim").hidden = !ja.rust; document.querySelectorAll("[data-rezim]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rezim === r)));
-  $("#cast-uceni").hidden = r !== "uceni"; $("#cast-rust").hidden = r !== "rust"; if (r === "rust") kresliRust(); else $("#cast-rust").innerHTML = "";
+  $("#cast-uceni").hidden = r !== "uceni"; $("#cast-rust").hidden = r !== "rust"; if (r === "rust") { kresliRust(rustHlaska); rustHlaska = ""; } else $("#cast-rust").innerHTML = "";
   if (appky.some((a) => a.id === "matika")) souborZRepa("matika/VERZE").then((v) => { const s = $('[data-app="matika"] small'); if (s && v) s.textContent = `${APLIKACE.matika.popis} · verze ${v.trim()}`; }).catch(() => null);
 }
 
@@ -148,9 +160,10 @@ document.addEventListener("click", async (e) => { const b = e.target.closest("[d
 window.__ucebnaRust = { seznam: seznamNahravek, nahravka }; // pro Deník růstu v rámu; bez ověřeného zařízení server nic nevydá
 async function kresliRust(hlaska = "") { const c = $("#cast-rust");
   if (!ja.rust.zarizeni) { c.innerHTML = `<section class="karta rust-karta"><h3>Ověř tohle zařízení</h3>
-      <p class="pozn">Růst je jen tvůj. Na každém novém zařízení ho jednou odemkneš kódem, který ti přijde na e-mail.</p>
-      <div class="radek"><button type="button" class="hlavni" data-r="kod">Poslat kód na e-mail</button></div>
-      <form id="form-kod" novalidate><label>Kód z e-mailu (nebo celý odkaz z e-mailu)<input name="kod" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required></label><button type="submit">Ověřit zařízení</button></form>
+      <p class="pozn">Růst je jen tvůj. Na každém novém zařízení ho jednou odemkneš odkazem, který ti přijde na e-mail.</p>
+      <ol class="postup"><li>Klepni na <b>Poslat odkaz na e-mail</b>.</li><li>Na <b>tomhle zařízení</b> otevři e-mail „Your sign-in link“ a klepni na <b>Sign in</b>.</li><li>Učebna se otevře znovu a zařízení je ověřené.</li></ol>
+      <div class="radek"><button type="button" class="hlavni" data-r="kod">Poslat odkaz na e-mail</button></div>
+      <details class="jinak"><summary>E-mail čtu na jiném zařízení</summary><form id="form-kod" novalidate><label>V e-mailu podrž prst (nebo klikni pravým) na „Sign in“, zvol Kopírovat adresu odkazu a vlož ji sem<input name="kod" autocapitalize="none" spellcheck="false" required></label><button type="submit">Ověřit zařízení</button></form></details>
       <p id="rust-stav" class="pozn" aria-live="polite">${esc(hlaska)}</p></section>`; return; }
   c.innerHTML = `<div class="mrizka"><button type="button" class="dlazdice" data-r="otevrit"><span class="znak" aria-hidden="true">↗</span><b>Deník růstu</b><small>Čtení, poslech, lidé, cally, nahrávky a cashflow</small></button></div>
     <section class="karta rust-karta"><h3>Ověřená zařízení</h3><div id="rust-zarizeni"><p class="pozn">Načítám…</p></div><p id="rust-stav" class="pozn" aria-live="polite">${esc(hlaska)}</p></section>`;
@@ -171,7 +184,7 @@ document.addEventListener("click", async (e) => { const m = e.target.closest("[d
   if (m && ja && ja.rust) { try { localStorage.setItem("ucebna-rezim", m.dataset.rezim); } catch (x) { /* nic */ } domu(); return; }
   if (!b || !ja || !ja.rust) return; const st = (t) => { const s = $("#rust-stav"); if (s) s.textContent = t; };
   try {
-    if (b.dataset.r === "kod") { b.disabled = true; st("Posílám…"); await posliKod(); st("Kód je na cestě na tvůj e-mail. Platí jen chvíli – opiš ho sem."); const i = $("#form-kod input"); if (i) i.focus(); }
+    if (b.dataset.r === "kod") { b.disabled = true; st("Posílám…"); await posliKod(); st("E-mail je na cestě. Otevři ho na tomhle zařízení a klepni na Sign in. Odkaz platí jen chvíli a jde použít jednou."); setTimeout(() => { b.disabled = false; }, 60000); }
     if (b.dataset.r === "otevrit") await spustitRust();
     if (b.dataset.r === "odebrat") { b.disabled = true; await odeberZarizeni(b.dataset.id); if (b.dataset.toto) { zapomenZarizeni(); smazRustMistni(); ja.rust.zarizeni = false; } kresliRust(b.dataset.toto ? "Tohle zařízení je odebrané a data Růstu jsou z něj smazaná." : "Zařízení odebráno."); }
   } catch (x) { b.disabled = false; rustChyba(x); } });
