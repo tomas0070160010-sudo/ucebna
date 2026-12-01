@@ -7,8 +7,8 @@ const KLIC_ZARIZENI = "ucebna-rust-zarizeni", KLIC_META = "ucebna-sync-rust", KL
 export const PREDPONA = "rust-";
 const tajne = () => { try { return localStorage.getItem(KLIC_ZARIZENI) || ""; } catch (e) { return ""; } };
 
-async function volej(akce, { telo, cesta, syrove } = {}) {
-  const odp = await api(`/functions/v1/rust?akce=${akce}${cesta ? "&cesta=" + encodeURIComponent(cesta) : ""}`, {
+async function volej(akce, { telo, cesta, syrove, id } = {}) {
+  const odp = await api(`/functions/v1/rust?akce=${akce}${cesta ? "&cesta=" + encodeURIComponent(cesta) : ""}${id ? "&id=" + encodeURIComponent(id) : ""}`, {
     method: telo ? "POST" : "GET", headers: { "x-zarizeni": tajne(), ...(telo ? { "Content-Type": "application/json" } : {}) }, body: telo ? JSON.stringify(telo) : undefined, vratitChybu: true });
   if (syrove) { if (!odp.ok) throw new ChybaServeru("Soubor se nepodařilo načíst.", "rust " + odp.status); return odp; }
   const d = await odp.json().catch(() => ({}));
@@ -30,6 +30,10 @@ export const zalohy = async () => (await volej("zalohy")).seznam || [];
 export async function obnovZalohu(den) { await volej("obnov", { telo: { den } }); nastavMistni(PREDPONA, {}); try { localStorage.removeItem(KLIC_META); } catch (e) { /* nic */ } }
 export function zapomenZarizeni() { try { localStorage.removeItem(KLIC_ZARIZENI); } catch (e) { /* nic */ } }
 
+// fotky ke schůzkám a souhrnu týdne (uložené na serveru, jen pro ověřená zařízení)
+const naB64 = (blob) => new Promise((ok, ne) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = ne; r.readAsDataURL(blob); });
+export async function fotkaUloz(blob) { if (blob.size > 780000) throw new ChybaServeru("Fotka je moc velká.", "rust"); return (await volej("fotka-uloz", { telo: { b64: await naB64(blob), typ: blob.type || "image/jpeg" } })).id; }
+export const fotka = async (id) => (await volej("fotka", { id, syrove: true })).blob();
 export const souborRust = async (cesta) => (await volej("soubor", { cesta, syrove: true })).text();
 export const nahravka = async (soubor) => { if (!/^[a-z0-9-]+\.mp3$/.test(soubor)) throw new ChybaServeru("Neplatný název nahrávky.", "rust"); return (await volej("soubor", { cesta: "rust/nahravky/" + soubor, syrove: true })).blob(); };
 export const seznamNahravek = async () => JSON.parse(await souborRust("rust/nahravky/seznam.json"));

@@ -3,7 +3,7 @@ import { relace, prihlasit, odhlasit, tabulka, funkce, souborText, souborZRepa, 
 import { souborPdf, kresliPdf } from "./pdf-testy.js";
 import { stahnout, nahrat, serverNovejsi, smazMistni, mistni, odlozMistni, vratMistni, nastavMistni } from "./sync.js";
 import { nactiZaky } from "./zaci.js";
-import { rustJa, posliKod, overKod, overOdkazem, zarizeni, odeberZarizeni, zalohy, obnovZalohu, zapomenZarizeni, souborRust, nahravka, seznamNahravek, rustStahnout, rustNahrat, rustServerNovejsi, smazRustMistni, PREDPONA as RUST } from "./rust.js";
+import { rustJa, posliKod, overKod, overOdkazem, zarizeni, odeberZarizeni, zalohy, obnovZalohu, zapomenZarizeni, souborRust, nahravka, fotkaUloz, fotka, seznamNahravek, rustStahnout, rustNahrat, rustServerNovejsi, smazRustMistni, PREDPONA as RUST } from "./rust.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -157,7 +157,7 @@ document.addEventListener("click", async (e) => { const b = e.target.closest("[d
   if (b.dataset.a === "odhlasit") { if (bezi && bezi.nahled) await konecNahledu(); await ulozit(); zastavit(); Object.entries(APLIKACE).forEach(([app, z]) => { if (z.predpona) smazMistni(app, z.predpona); }); smazRustMistni(); await odhlasit(); ja = null; ukaz("prihlaseni"); } });
 
 // ---------- Růst: soukromá část vlastníka (ověřené zařízení, Deník růstu, nahrávky) ----------
-window.__ucebnaRust = { seznam: seznamNahravek, nahravka }; // pro Deník růstu v rámu; bez ověřeného zařízení server nic nevydá
+window.__ucebnaRust = { seznam: seznamNahravek, nahravka, fotkaUloz, fotka }; // pro Deník růstu v rámu; bez ověřeného zařízení server nic nevydá
 async function kresliRust(hlaska = "") { const c = $("#cast-rust");
   if (!ja.rust.zarizeni) { c.innerHTML = `<section class="karta rust-karta"><h3>Ověř tohle zařízení</h3>
       <p class="pozn">Růst je jen tvůj. Na každém novém zařízení ho jednou odemkneš odkazem, který ti přijde na e-mail.</p>

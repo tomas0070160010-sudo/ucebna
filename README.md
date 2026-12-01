@@ -3,6 +3,7 @@
 Stránka pro doučování a hry (přihlášení přes Supabase projekt `ucebna`).
 
 ## Verze
+- **0.9.3** (1. 12. 2026) – Růst: fotky ke schůzkám a k souhrnu týdne (uložené v databázi, vydá je jen serverová funkce ověřenému zařízení).
 - **0.9.2** (30. 11. 2026) – Růst: denní zálohy stavu v databázi (30 dnů) a obnova ze zálohy v Učebně; stav před obnovou zůstává uložený.
 - **0.9.1** (30. 11. 2026) – Růst: zařízení se ověří klepnutím na odkaz v e-mailu (Učebna se otevře s čerstvým přihlášením a ověří se sama); vložení adresy odkazu zůstává pro e-mail čtený jinde.
 - **0.9** (30. 11. 2026) – Růst: soukromá část jen pro vlastníka, úplně oddělená od učení (přepínač Učení / Růst vidí jen on). Každé zařízení se jednou ověří kódem z e-mailu; data, Deník růstu i nahrávky vydává jen funkce `rust` ověřenému zařízení (`js/rust.js`, `supabase/funkce/rust.ts`, tabulky `privat.rust_*`). Učení, žákovské účty a jejich pravidla se nemění.

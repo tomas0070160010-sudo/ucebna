@@ -101,6 +101,21 @@ Deno.serve(async (req: Request) => {
   }
   if (akce === "zarizeni") return json(await db("zarizeni", ja.id, otisk), 200, h);
   if (akce === "odeber") return json(await db("odeber", ja.id, otisk, { id: String(telo.id ?? "") }), 200, h);
+  // fotky ke schůzkám a souhrnu týdne: leží v databázi (privat.rust_fotky), ven jdou jen přes tuhle funkci
+  if (akce === "fotka-uloz") {
+    const b64 = String(telo.b64 ?? "");
+    if (b64.length < 200 || b64.length > 1_100_000 || !/^[A-Za-z0-9+/=]+$/.test(b64)) return json({ chyba: "Fotka je moc velká nebo poškozená." }, 400, h);
+    const r = await rpc("rust_fotky", { akce: "uloz", kdo: ja.id, otisk, p: { b64, typ: String(telo.typ ?? "image/jpeg") } });
+    return json(r, r.ok ? 200 : 400, h);
+  }
+  if (akce === "fotka") {
+    const id = url.searchParams.get("id") ?? "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return json({ chyba: "neplatná fotka" }, 400, h);
+    const r = await rpc("rust_fotky", { akce: "cti", kdo: ja.id, otisk, p: { id } });
+    if (!r.ok) return json({ chyba: "fotka nenalezena" }, 404, h);
+    const bajty = Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0));
+    return new Response(bajty, { headers: { ...h, "Content-Type": r.typ, "Cache-Control": "private, max-age=86400" } });
+  }
   if (akce === "soubor") {
     const cesta = url.searchParams.get("cesta") ?? "";
     const m = /^rust\/(?:(?:rust\.html|VERZE)|nahravky\/[a-z0-9-]+\.(?:mp3|json))$/.exec(cesta);

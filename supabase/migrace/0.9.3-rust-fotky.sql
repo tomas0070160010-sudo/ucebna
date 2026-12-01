@@ -1,0 +1,3 @@
+-- Učebna 0.9.3: fotky Růstu (privat.rust_fotky – RLS zapnuté, bez práv pro anon / authenticated) a funkce
+-- public.rust_fotky(akce, kdo, otisk, p) – akce uloz / cti / smaz, jen vlastník z ověřeného zařízení, spustit ji smí jen service_role.
+-- Fotka nejvýš 800 kB, nejvýš 500 fotek. Úplné znění je v migraci „rust_fotky“ v Supabase.
